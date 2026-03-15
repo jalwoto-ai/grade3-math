@@ -208,11 +208,21 @@ function generateLengthCompare(index: number): Question {
   };
 }
 
+function formatKoreanTime(hour: number, minute: number) {
+  return `${hour}시${minute === 0 ? "" : ` ${minute}분`}`;
+}
+
 function generateClockReading(index: number): Question {
   const hour = randInt(1, 11);
-  const minute = [0, 30][randInt(0, 1)];
-  const correct = `${hour}시${minute === 0 ? "" : ` ${minute}분`}`;
-  const wrongs = [`${hour + 1 > 12 ? 1 : hour + 1}시${minute === 0 ? "" : ` ${minute}분`}`, `${hour}시 ${minute === 0 ? 30 : 0}분`, `${minute === 0 ? 6 : 12}시 ${hour}분`];
+  const minute = randInt(0, 59);
+  const nextHour = hour + 1 > 12 ? 1 : hour + 1;
+  const correct = formatKoreanTime(hour, minute);
+  const wrongs = [
+    formatKoreanTime(nextHour, minute),
+    formatKoreanTime(hour, (minute + 5) % 60),
+    formatKoreanTime(hour, (minute + 55) % 60),
+    formatKoreanTime(nextHour, (minute + 10) % 60),
+  ];
   const { choices, answerIndex } = makeChoices(correct, wrongs);
   return {
     id: `q-${index}`,
@@ -221,8 +231,13 @@ function generateClockReading(index: number): Question {
     prompt: "시계가 나타내는 시각으로 알맞은 것을 고르세요.",
     choices,
     answerIndex,
-    explanation: [`긴 바늘이 ${minute === 0 ? "12" : "6"}을 가리키면 ${minute}분입니다.`, `짧은 바늘을 보면 ${correct}입니다.`],
-    similarHint: "다른 시각으로 바뀐 비슷한 시계 읽기 문제가 생성됩니다.",
+    explanation: [
+      `긴 바늘이 가리키는 눈금을 세어 ${minute}분을 찾습니다.`,
+      minute === 0
+        ? `짧은 바늘이 ${hour}을 가리키므로 ${correct}입니다.`
+        : `짧은 바늘이 ${hour}와 ${nextHour} 사이에 있고, 긴 바늘이 ${minute}분을 나타내므로 ${correct}입니다.`,
+    ],
+    similarHint: "1분 단위까지 포함한 다양한 시각으로 문제가 생성됩니다.",
     visual: { kind: "clock", hour, minute },
     points: 1,
   };
@@ -230,11 +245,16 @@ function generateClockReading(index: number): Question {
 
 function generatePattern(index: number): Question {
   const symbols = shuffle(["○", "△", "□", "☆"]);
-  const first = symbols[0];
-  const second = symbols[1];
-  const correct = first;
-  const sequence = [first, second, first, second, first, second, "?"];
-  const { choices, answerIndex } = makeChoices(correct, [second, symbols[2], symbols[3]]);
+  const patterns = [
+    [symbols[0], symbols[1], symbols[1], symbols[2]],
+    [symbols[0], symbols[0], symbols[1], symbols[2]],
+    [symbols[0], symbols[1], symbols[2], symbols[1]],
+  ];
+  const basePattern = patterns[randInt(0, patterns.length - 1)];
+  const sequence = [...basePattern, ...basePattern.slice(0, 2), "?"];
+  const correct = basePattern[2];
+  const wrongPool = symbols.filter((item) => item !== correct);
+  const { choices, answerIndex } = makeChoices(correct, wrongPool);
   return {
     id: `q-${index}`,
     unit: "규칙 찾기",
@@ -242,8 +262,11 @@ function generatePattern(index: number): Question {
     prompt: "규칙을 찾아 빈칸에 들어갈 도형을 고르세요.",
     choices,
     answerIndex,
-    explanation: [`${first}, ${second}가 번갈아 반복됩니다.`, `${second} 다음에는 ${first}가 옵니다.`],
-    similarHint: "도형만 바뀐 같은 반복 규칙 문제가 다시 생성됩니다.",
+    explanation: [
+      `${basePattern.join(", ")} 순서로 반복되는 규칙입니다.`,
+      `앞의 규칙을 다시 이어 보면 빈칸에는 ${correct}가 들어갑니다.`,
+    ],
+    similarHint: "두세 개 도형이 섞여 반복되는 조금 더 어려운 규칙 문제가 다시 생성됩니다.",
     visual: { kind: "pattern", sequence, blankSymbol: "?" },
     points: 1,
   };
